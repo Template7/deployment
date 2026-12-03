@@ -1,6 +1,6 @@
 # Single-node OpenSearch for a laptop cluster; data is lost with the pod.
 #   helm repo add opensearch https://opensearch-project.github.io/helm-charts
-#   helm upgrade --install opensearch opensearch/opensearch -n logging -f logging/opensearch/local.yaml
+#   helm upgrade --install opensearch opensearch/opensearch --version 3.11.0 -n logging -f logging/opensearch/local.yaml
 # Needs the opensearch-admin Secret (see README).
 singleNode: true
 replicas: 1
