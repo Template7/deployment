@@ -40,6 +40,41 @@ spec:
       terminationGracePeriodSeconds: {{ .Values.terminationGracePeriodSeconds }}
       securityContext:
         {{- toYaml .Values.podSecurityContext | nindent 8 }}
+      {{- if or .Values.postgresql.enabled .Values.redis.enabled }}
+      # the in-cluster PostgreSQL/Redis start alongside; wait for them instead of
+      # crash-looping until they are up
+      initContainers:
+        {{- if .Values.postgresql.enabled }}
+        - name: wait-for-postgresql
+          image: {{ .Values.postgresql.image }}
+          # -U: the pod's uid has no user name, and without one pg_isready doesn't try
+          command: ["sh", "-c", "until pg_isready -q -h \"$HOST\" -p \"$PORT\" -U \"$USER\"; do echo waiting for postgresql; sleep 2; done"]
+          env:
+            - name: HOST
+              value: {{ $cfg.db.postgres.host | quote }}
+            - name: PORT
+              value: {{ $cfg.db.postgres.port | quote }}
+            - name: USER
+              value: {{ $cfg.db.postgres.user | quote }}
+          securityContext:
+            {{- toYaml .Values.securityContext | nindent 12 }}
+          resources:
+            requests: { cpu: 10m, memory: 16Mi }
+        {{- end }}
+        {{- if .Values.redis.enabled }}
+        - name: wait-for-redis
+          image: {{ .Values.redis.image }}
+          # TCP only: the PING needs the password, and the port opens once Redis is ready
+          command: ["sh", "-c", "until nc -z \"${ADDR%:*}\" \"${ADDR##*:}\"; do echo waiting for redis; sleep 2; done"]
+          env:
+            - name: ADDR
+              value: {{ $cfg.cache.host | quote }}
+          securityContext:
+            {{- toYaml .Values.securityContext | nindent 12 }}
+          resources:
+            requests: { cpu: 10m, memory: 16Mi }
+        {{- end }}
+      {{- end }}
       containers:
         - name: backend
           image: "{{ .Values.image.repository }}:{{ include "backend.tag" . }}"
