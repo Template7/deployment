@@ -1,0 +1,67 @@
+# Ships the backend's logs to OpenSearch. Upstream chart (it creates its own
+# ServiceAccount and read-only RBAC):
+#   helm repo add fluent https://fluent.github.io/helm-charts
+#   helm upgrade --install fluent-bit fluent/fluent-bit -n logging -f logging/fluent-bit/local.yaml
+# Needs the opensearch-admin Secret (see README).
+
+env:
+  - name: OPENSEARCH_PASSWORD
+    valueFrom:
+      secretKeyRef:
+        name: opensearch-admin
+        key: password
+
+config:
+  # the chart renders these with tpl, so {{ .Values.metricsPort }} works here
+  service: |
+    [SERVICE]
+        Daemon Off
+        Flush 1
+        Log_Level info
+        Parsers_File /fluent-bit/etc/parsers.conf
+        Parsers_File /fluent-bit/etc/conf/custom_parsers.conf
+        HTTP_Server On
+        HTTP_Listen 0.0.0.0
+        HTTP_Port {{ .Values.metricsPort }}
+        Health_Check On
+
+  # only the API containers (named "backend"), in any namespace:
+  # /var/log/containers/<pod>_<namespace>_<container>-<id>.log
+  inputs: |
+    [INPUT]
+        Name tail
+        Path /var/log/containers/*_backend-*.log
+        multiline.parser docker, cri
+        Tag kube.*
+        Mem_Buf_Limit 5MB
+        Skip_Long_Lines On
+
+  # the backend writes JSON lines (ts, logLevel, caller, msg, ...): Merge_Log
+  # lifts those fields to the top of each document, next to the pod metadata
+  filters: |
+    [FILTER]
+        Name kubernetes
+        Match kube.*
+        Merge_Log On
+        Keep_Log Off
+        K8S-Logging.Parser On
+        K8S-Logging.Exclude On
+
+  outputs: |
+    [OUTPUT]
+        Name opensearch
+        Match kube.*
+        Host opensearch-cluster-master
+        Port 9200
+        HTTP_User admin
+        HTTP_Passwd ${OPENSEARCH_PASSWORD}
+        Logstash_Format On
+        Logstash_Prefix backend
+        Replace_Dots On
+        Suppress_Type_Name On
+        Trace_Error On
+        Retry_Limit 10
+        tls On
+        # the local OpenSearch uses its demo certificate. Elsewhere mount the CA
+        # (extraVolumes/extraVolumeMounts) and set tls.verify On + tls.ca_file.
+        tls.verify Off

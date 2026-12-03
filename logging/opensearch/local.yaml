@@ -1,0 +1,26 @@
+# Single-node OpenSearch for a laptop cluster; data is lost with the pod.
+#   helm repo add opensearch https://opensearch-project.github.io/helm-charts
+#   helm upgrade --install opensearch opensearch/opensearch -n logging -f logging/opensearch/local.yaml
+# Needs the opensearch-admin Secret (see README).
+singleNode: true
+replicas: 1
+
+opensearchJavaOpts: "-Xms512m -Xmx512m"
+
+persistence:
+  enabled: false
+
+resources:
+  requests:
+    memory: "1Gi"
+    cpu: "500m"
+  limits:
+    memory: "2Gi"
+
+extraEnvs:
+  # admin password on first start (OpenSearch 2.12+ refuses to start without one)
+  - name: OPENSEARCH_INITIAL_ADMIN_PASSWORD
+    valueFrom:
+      secretKeyRef:
+        name: opensearch-admin
+        key: password

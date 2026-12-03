@@ -1,24 +1,15 @@
-# ConfigMap
+{{- $cfg := include "backend.config" . | fromYaml }}
+{{- if not $cfg.db.postgres.host }}
+{{- fail "config.db.postgres.host is required (or set postgresql.enabled=true)" }}
+{{- end }}
+{{- if not $cfg.cache.host }}
+{{- fail "config.cache.host is required (or set redis.enabled=true)" }}
+{{- end }}
 apiVersion: v1
 kind: ConfigMap
 metadata:
-  name: backend-conf
-  namespace: default
+  name: {{ include "backend.fullname" . }}
+  labels:
+    {{- include "backend.labels" . | nindent 4 }}
 data:
-  {{- (.Files.Glob (printf "configs/%s/**" .Values.configFolder)).AsConfig | nindent 2 }}
-
-  rbac_model.conf: |
-    [request_definition]
-    r = sub, obj, act
-
-    [policy_definition]
-    p = sub, obj, act
-
-    [role_definition]
-    g = _, _
-
-    [policy_effect]
-    e = some(where (p.eft == allow))
-
-    [matchers]
-    m = checkAdmin(r.sub) || g(r.sub, p.sub) && keyMatch2(r.obj, p.obj) && r.act == p.act    
+  {{- include "backend.env" (dict "prefix" "T7" "values" $cfg) | indent 2 }}

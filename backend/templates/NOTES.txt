@@ -1,0 +1,30 @@
+{{- $fullname := include "backend.fullname" . -}}
+Template7 backend {{ include "backend.tag" . }} is deploying as "{{ $fullname }}" in namespace {{ .Release.Namespace }}.
+
+Wait for it:
+  kubectl -n {{ .Release.Namespace }} rollout status deploy/{{ $fullname }}
+
+Create the admin account (once; asks for the password twice):
+  kubectl -n {{ .Release.Namespace }} exec -it deploy/{{ $fullname }} -- ./backend create-admin --username <name>
+
+{{- if eq .Values.service.type "NodePort" }}
+
+API: http://<node-ip>:{{ .Values.service.nodePort | default "<nodePort>" }} (OrbStack / Docker Desktop: http://localhost:{{ .Values.service.nodePort | default "<nodePort>" }})
+{{- else if .Values.ingress.enabled }}
+
+API: {{ range .Values.ingress.hosts }}https://{{ .host }} {{ end }}
+{{- else }}
+
+API (port-forward): kubectl -n {{ .Release.Namespace }} port-forward svc/{{ $fullname }} 8080:{{ .Values.service.port }}
+{{- end }}
+{{- if eq .Values.config.env "dev" }}
+Swagger: /swagger/index.html
+{{- end }}
+{{- if not .Values.secrets.existingSecret }}
+
+Secrets are in Secret {{ include "backend.secretName" . }} (generated values are kept across upgrades).
+{{- end }}
+{{- if or .Values.postgresql.enabled .Values.redis.enabled }}
+
+The in-cluster PostgreSQL/Redis are single instances for local and test use.
+{{- end }}

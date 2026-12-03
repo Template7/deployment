@@ -1,16 +1,38 @@
 apiVersion: v1
 kind: Service
 metadata:
-  name: backend-service
+  name: {{ include "backend.fullname" . }}
   labels:
-    run: backend
+    {{- include "backend.labels" . | nindent 4 }}
 spec:
   type: {{ .Values.service.type }}
   ports:
-    - port: {{ .Values.service.internalPort }}
-      targetPort: backend-port
+    - name: http
+      port: {{ .Values.service.port }}
+      targetPort: http
       protocol: TCP
-      name: backend
-      nodePort: {{ .Values.service.externalPort }}
+      {{- if and (eq .Values.service.type "NodePort") .Values.service.nodePort }}
+      nodePort: {{ .Values.service.nodePort }}
+      {{- end }}
   selector:
-    run: backend
+    {{- include "backend.apiSelectorLabels" . | nindent 4 }}
+{{- if .Values.metrics.enabled }}
+---
+# metrics stay off the public service
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "backend.fullname" . }}-metrics
+  labels:
+    {{- include "backend.labels" . | nindent 4 }}
+    app.kubernetes.io/component: metrics
+spec:
+  type: ClusterIP
+  ports:
+    - name: metrics
+      port: {{ (include "backend.config" . | fromYaml).service.metricsPort }}
+      targetPort: metrics
+      protocol: TCP
+  selector:
+    {{- include "backend.apiSelectorLabels" . | nindent 4 }}
+{{- end }}
