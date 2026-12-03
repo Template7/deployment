@@ -1,1 +1,8 @@
-.idea
+.idea/
+.DS_Store
+*.tgz
+# keys, certificates and real values files never go in git
+*.key
+*.pem
+*.crt
+secrets*.yaml

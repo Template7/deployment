@@ -1,0 +1,139 @@
+# Defaults are production-shaped: no in-cluster database, secrets from an
+# existing Secret, no public NodePort. See values/local.yaml for a laptop setup.
+
+replicaCount: 2
+
+image:
+  repository: allensyk/template7-backend
+  # defaults to the chart's appVersion; pin a release or commit tag in real environments
+  tag: ""
+  pullPolicy: IfNotPresent
+
+imagePullSecrets: []
+nameOverride: ""
+fullnameOverride: ""
+
+# Backend settings, passed as T7_* environment variables (service.trustedProxies
+# becomes T7_SERVICE_TRUSTEDPROXIES). Anything left out keeps the default from
+# the image's config/config.yaml. Secrets don't go here: see `secrets`.
+config:
+  env: prod
+  log:
+    level: info
+    format: json
+  service:
+    port: 8080
+    metricsPort: 9090
+    # IPs/CIDRs of the ingress controller or load balancer in front of the pods;
+    # without it every request seems to come from the proxy and shares one
+    # per-IP limit
+    trustedProxies: []
+    # -1: lease a snowflake node id from Redis (any number of replicas). A fixed
+    # id is only safe with replicaCount 1.
+    nodeId: -1
+  db:
+    postgres:
+      host: ""          # set automatically when postgresql.enabled
+      port: 5432
+      user: template7
+      name: template7
+      sslMode: require  # "disable" only for the in-cluster database
+      migrateOnStart: true # migrations run under an advisory lock, so replicas wait for each other
+  cache:
+    host: ""            # host:port; set automatically when redis.enabled
+
+# Secret values, read as env vars. Keys: T7_AUTH_JWTSECRET (min 32 chars),
+# T7_DB_POSTGRES_PASSWORD, T7_CACHE_PASSWORD (may be empty), optionally
+# T7_AUTH_JWTPREVIOUSSECRETS (comma separated, for rotation).
+secrets:
+  # use a Secret managed elsewhere (sealed-secrets, external-secrets, kubectl);
+  # the chart then creates none
+  existingSecret: ""
+  # otherwise the chart creates one. Empty values are generated once and kept
+  # across upgrades.
+  jwtSecret: ""
+  postgresPassword: ""
+  redisPassword: ""
+
+service:
+  type: ClusterIP
+  port: 8080
+  nodePort: null # only with type NodePort
+
+metrics:
+  enabled: true
+  # Prometheus Operator; the pods also carry prometheus.io/* annotations
+  serviceMonitor:
+    enabled: false
+    interval: 30s
+    labels: {}
+
+ingress:
+  enabled: false
+  className: ""
+  annotations: {}
+  hosts:
+    - host: api.example.com
+      paths:
+        - path: /
+          pathType: Prefix
+  tls: []
+  #  - secretName: api-example-com-tls
+  #    hosts: [api.example.com]
+
+resources:
+  requests:
+    cpu: 100m
+    memory: 128Mi
+  limits:
+    memory: 256Mi
+
+podSecurityContext:
+  runAsNonRoot: true
+  # numeric, so the kubelet can verify non-root whatever user the image names
+  runAsUser: 10001
+  runAsGroup: 10001
+  seccompProfile:
+    type: RuntimeDefault
+
+securityContext:
+  allowPrivilegeEscalation: false
+  readOnlyRootFilesystem: true
+  capabilities:
+    drop: ["ALL"]
+
+# the backend drains requests for up to 30s after SIGTERM
+terminationGracePeriodSeconds: 45
+
+podDisruptionBudget:
+  enabled: true
+  minAvailable: 1
+
+podAnnotations: {}
+nodeSelector: {}
+tolerations: []
+affinity: {}
+# spread replicas over nodes when possible
+topologySpread: true
+
+# In-cluster PostgreSQL / Redis: single instance, for local and test clusters.
+# Use managed services (and config.db / config.cache) in production.
+postgresql:
+  enabled: false
+  image: postgres:16-alpine
+  persistence:
+    enabled: true
+    size: 2Gi
+    storageClass: ""
+  resources:
+    requests:
+      cpu: 50m
+      memory: 128Mi
+
+redis:
+  enabled: false
+  image: redis:7-alpine
+  resources:
+    requests:
+      cpu: 20m
+      memory: 32Mi

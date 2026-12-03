@@ -1,11 +1,31 @@
-replica: 1
-configFolder: local
+# Laptop cluster (OrbStack / Docker Desktop / kind):
+#   helm upgrade --install backend ./backend -f ./backend/values/local.yaml -n template7 --create-namespace
+replicaCount: 1
 
 image:
-  repository: allensyk/template7-backend
-  tag: arm64
+  tag: latest
+  pullPolicy: Always
+
+config:
+  env: dev # serves Swagger at /swagger/index.html
+  log:
+    level: debug
+    format: console
+  db:
+    postgres:
+      sslMode: disable
 
 service:
   type: NodePort
-  internalPort: 8080
-  externalPort: 31080
+  nodePort: 31080
+
+podDisruptionBudget:
+  enabled: false
+
+postgresql:
+  enabled: true
+  persistence:
+    size: 1Gi
+
+redis:
+  enabled: true

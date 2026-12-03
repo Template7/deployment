@@ -1,33 +1,110 @@
+{{- $cfg := include "backend.config" . | fromYaml }}
 apiVersion: apps/v1
 kind: Deployment
 metadata:
-  name: backend
+  name: {{ include "backend.fullname" . }}
   labels:
-    run: backend
+    {{- include "backend.labels" . | nindent 4 }}
+    app.kubernetes.io/component: api
 spec:
-  replicas: {{ .Values.replica }}
+  replicas: {{ .Values.replicaCount }}
   selector:
     matchLabels:
-      run: backend
+      {{- include "backend.apiSelectorLabels" . | nindent 6 }}
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxUnavailable: 0
+      maxSurge: 1
   template:
     metadata:
       labels:
-        run: backend
+        {{- include "backend.apiSelectorLabels" . | nindent 8 }}
+      annotations:
+        # roll the pods when the settings change
+        checksum/config: {{ include (print $.Template.BasePath "/configmap.yaml") . | sha256sum }}
+        {{- if .Values.metrics.enabled }}
+        prometheus.io/scrape: "true"
+        prometheus.io/port: {{ $cfg.service.metricsPort | quote }}
+        prometheus.io/path: /metrics
+        {{- end }}
+        {{- with .Values.podAnnotations }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
     spec:
+      {{- with .Values.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      automountServiceAccountToken: false
+      terminationGracePeriodSeconds: {{ .Values.terminationGracePeriodSeconds }}
+      securityContext:
+        {{- toYaml .Values.podSecurityContext | nindent 8 }}
       containers:
-        - name: {{ .Chart.Name }}
-          securityContext:
-          image: "{{ .Values.image.repository }}:{{ .Values.image.tag | default .Chart.AppVersion }}"
-          imagePullPolicy: Always
+        - name: backend
+          image: "{{ .Values.image.repository }}:{{ include "backend.tag" . }}"
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          envFrom:
+            - configMapRef:
+                name: {{ include "backend.fullname" . }}
+            - secretRef:
+                name: {{ include "backend.secretName" . }}
           ports:
-            - name: backend-port
-              containerPort: 8080
+            - name: http
+              containerPort: {{ $cfg.service.port }}
               protocol: TCP
-          volumeMounts:
-            - name: config-volume
-              mountPath: /backend/config
-      volumes:
-        - name: config-volume
-          configMap:
-            name: backend-conf
-      
+            {{- if .Values.metrics.enabled }}
+            - name: metrics
+              containerPort: {{ $cfg.service.metricsPort }}
+              protocol: TCP
+            {{- end }}
+          # migrations run at startup: allow up to 5 minutes before liveness counts
+          startupProbe:
+            httpGet:
+              path: /healthz
+              port: http
+            periodSeconds: 5
+            failureThreshold: 60
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: http
+            periodSeconds: 10
+            failureThreshold: 3
+          # checks PostgreSQL and Redis
+          readinessProbe:
+            httpGet:
+              path: /readyz
+              port: http
+            periodSeconds: 5
+            failureThreshold: 2
+          lifecycle:
+            # let endpoints drop the pod before it stops accepting connections
+            preStop:
+              sleep:
+                seconds: 5
+          securityContext:
+            {{- toYaml .Values.securityContext | nindent 12 }}
+          resources:
+            {{- toYaml .Values.resources | nindent 12 }}
+      {{- if .Values.topologySpread }}
+      topologySpreadConstraints:
+        - maxSkew: 1
+          topologyKey: kubernetes.io/hostname
+          whenUnsatisfiable: ScheduleAnyway
+          labelSelector:
+            matchLabels:
+              {{- include "backend.apiSelectorLabels" . | nindent 14 }}
+      {{- end }}
+      {{- with .Values.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.affinity }}
+      affinity:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.tolerations }}
+      tolerations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
