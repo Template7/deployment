@@ -1,0 +1,28 @@
+# UI for the logs (Explore → Loki): log in as admin with the grafana-admin password.
+#   helm repo add grafana-community https://grafana-community.github.io/helm-charts
+#   helm upgrade --install grafana grafana-community/grafana --version 14.7.1 -n logging -f logging/grafana/local.yaml
+#   kubectl -n logging port-forward svc/grafana 3000:80
+# Needs the grafana-admin Secret (see README).
+admin:
+  existingSecret: grafana-admin
+  userKey: user
+  passwordKey: password
+
+datasources:
+  datasources.yaml:
+    apiVersion: 1
+    datasources:
+      - name: Loki
+        uid: loki
+        type: loki
+        access: proxy
+        url: http://loki:3100
+        isDefault: true
+
+persistence:
+  enabled: false # dashboards made in the UI are lost with the pod; provision them instead
+
+resources:
+  requests:
+    cpu: 50m
+    memory: 128Mi

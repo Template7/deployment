@@ -1,15 +1,7 @@
-# Ships the backend's logs to OpenSearch. Upstream chart (it creates its own
+# Ships the backend's logs to Loki. Upstream chart (it creates its own
 # ServiceAccount and read-only RBAC):
 #   helm repo add fluent https://fluent.github.io/helm-charts
 #   helm upgrade --install fluent-bit fluent/fluent-bit --version 0.59.0 -n logging -f logging/fluent-bit/local.yaml
-# Needs the opensearch-admin Secret (see README).
-
-env:
-  - name: OPENSEARCH_PASSWORD
-    valueFrom:
-      secretKeyRef:
-        name: opensearch-admin
-        key: password
 
 config:
   # the chart renders these with tpl, so {{ .Values.metricsPort }} works here
@@ -37,7 +29,7 @@ config:
         Skip_Long_Lines On
 
   # the backend writes JSON lines (ts, logLevel, caller, msg, ...): Merge_Log
-  # lifts those fields to the top of each document, next to the pod metadata
+  # lifts those fields to the top of the record, next to the pod metadata
   filters: |
     [FILTER]
         Name kubernetes
@@ -47,21 +39,16 @@ config:
         K8S-Logging.Parser On
         K8S-Logging.Exclude On
 
+  # labels are what Loki indexes: keep them few and low-cardinality. Everything
+  # else (msg, traceId, userId, ...) stays in the JSON line: query it with
+  #   {job="backend", namespace="template7"} | json | traceId="..."
   outputs: |
     [OUTPUT]
-        Name opensearch
+        Name loki
         Match kube.*
-        Host opensearch-cluster-master
-        Port 9200
-        HTTP_User admin
-        HTTP_Passwd ${OPENSEARCH_PASSWORD}
-        Logstash_Format On
-        Logstash_Prefix backend
-        Replace_Dots On
-        Suppress_Type_Name On
-        Trace_Error On
+        Host loki
+        Port 3100
+        labels job=backend, namespace=$kubernetes['namespace_name'], pod=$kubernetes['pod_name'], level=$logLevel
+        remove_keys kubernetes
+        line_format json
         Retry_Limit 10
-        tls On
-        # the local OpenSearch uses its demo certificate. Elsewhere mount the CA
-        # (extraVolumes/extraVolumeMounts) and set tls.verify On + tls.ca_file.
-        tls.verify Off

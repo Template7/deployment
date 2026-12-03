@@ -3,7 +3,7 @@ name: backend
 description: Template7 backend (Go API) with optional in-cluster PostgreSQL and Redis for local use
 type: application
 # bump on every chart change (SemVer)
-version: 0.3.0
+version: 0.3.1
 # backend image tag deployed by default (image.tag overrides it)
 appVersion: "latest"
 home: https://github.com/Template7/backend

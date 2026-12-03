@@ -10,7 +10,7 @@ config:
   env: dev # serves Swagger at /swagger/index.html
   log:
     level: debug
-    format: console
+    format: json # what Loki queries by field; `kubectl logs ... | jq` to read it
   db:
     postgres:
       sslMode: disable

@@ -1,0 +1,57 @@
+# Single-node Loki for a laptop cluster: one pod, logs on its volume, kept 7 days.
+#   helm repo add grafana-community https://grafana-community.github.io/helm-charts
+#   helm upgrade --install loki grafana-community/loki --version 21.6.5 -n logging -f logging/loki/local.yaml
+# For production use object storage (loki.storage.type s3/gcs/azure + bucketNames)
+# and size retention and persistence to the log volume.
+deploymentMode: Monolithic
+
+loki:
+  auth_enabled: false # one tenant; Loki is only reachable inside the cluster
+  commonConfig:
+    replication_factor: 1
+  storage:
+    type: filesystem
+  schemaConfig:
+    configs:
+      - from: "2026-01-01"
+        store: tsdb
+        object_store: filesystem
+        schema: v13
+        index:
+          prefix: index_
+          period: 24h
+  limits_config:
+    retention_period: 168h
+  compactor:
+    retention_enabled: true
+    delete_request_store: filesystem
+
+singleBinary:
+  replicas: 1
+  persistence:
+    enabled: true
+    size: 5Gi
+  resources:
+    requests:
+      cpu: 100m
+      memory: 256Mi
+
+# the other deployment modes' components: off
+backend:
+  replicas: 0
+read:
+  replicas: 0
+write:
+  replicas: 0
+
+# not needed for one small node
+gateway:
+  enabled: false
+resultsCache:
+  enabled: false
+chunksCache:
+  enabled: false
+lokiCanary:
+  enabled: false
+test:
+  enabled: false
