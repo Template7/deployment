@@ -46,7 +46,7 @@ image:
 config:
   db:
     postgres:
-      host: my-db.internal  # managed PostgreSQL 16
+      host: my-db.internal  # managed PostgreSQL 18
       sslMode: require
   cache:
     host: my-redis.internal:6379

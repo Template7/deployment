@@ -120,7 +120,7 @@ topologySpread: true
 # Use managed services (and config.db / config.cache) in production.
 postgresql:
   enabled: false
-  image: postgres:16-alpine
+  image: postgres:18-alpine # a major upgrade needs pg_upgrade or a dump/restore
   persistence:
     enabled: true
     size: 2Gi
