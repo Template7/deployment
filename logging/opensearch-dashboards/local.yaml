@@ -1,5 +1,0 @@
-# UI for the logs: log in as admin with the opensearch-admin password.
-#   helm upgrade --install opensearch-dashboards opensearch/opensearch-dashboards --version 3.10.0 -n logging -f logging/opensearch-dashboards/local.yaml
-#   kubectl -n logging port-forward svc/opensearch-dashboards 5601
-opensearchHosts: "https://opensearch-cluster-master:9200"
-opensearchDashboardsJavaOpts: "-Xms256m -Xmx256m"

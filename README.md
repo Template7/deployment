@@ -7,7 +7,7 @@
 [![MIT License](https://img.shields.io/apm/l/atomic-design-ui.svg?)](https://github.com/tterb/atomic-design-ui/blob/master/LICENSEs)
 
 Helm deployment of the [Template7 backend](https://github.com/Template7/backend), with
-an optional log stack (Fluent Bit → OpenSearch).
+an optional log stack (Fluent Bit → Loki → Grafana).
 
 <br/>
 
@@ -16,7 +16,7 @@ an optional log stack (Fluent Bit → OpenSearch).
 | `backend/` | Chart for the backend API (needs Kubernetes 1.30+). Optionally runs a single PostgreSQL and Redis in the cluster for local use. |
 | `backend/values.yaml` | Defaults, shaped for production: 2 replicas, external PostgreSQL/Redis, secrets from an existing Secret. |
 | `backend/values/local.yaml` | Laptop cluster (OrbStack, Docker Desktop, kind): 1 replica, in-cluster PostgreSQL/Redis, NodePort 31080, Swagger on. |
-| `logging/` | Values for the upstream Fluent Bit, OpenSearch and OpenSearch Dashboards charts. |
+| `logging/` | Values for the upstream Fluent Bit, Loki and Grafana charts. |
 
 Never commit secrets: passwords, keys and certificates live in Kubernetes Secrets
 (`.gitignore` refuses `*.key`, `*.pem`, `*.crt` and `secrets*.yaml`).
@@ -95,27 +95,37 @@ old one in `T7_AUTH_JWTPREVIOUSSECRETS` for one access-token lifetime.
 
 ## Logging (optional)
 
-Fluent Bit ships the API containers' JSON logs to OpenSearch (indices `backend-YYYY.MM.DD`).
+Fluent Bit ships the API containers' logs to Loki; Grafana is the UI. Loki indexes only a few
+labels (`job`, `namespace`, `pod`, `level`) and keeps the JSON lines compressed, so it needs a
+fraction of the memory and disk of a full-text index.
 
 ```sh
 helm repo add fluent https://fluent.github.io/helm-charts
-helm repo add opensearch https://opensearch-project.github.io/helm-charts
+helm repo add grafana-community https://grafana-community.github.io/helm-charts
 kubectl create namespace logging
-# OpenSearch admin password: 8+ chars, upper, lower, digit and symbol
-kubectl -n logging create secret generic opensearch-admin --from-literal=password='<strong password>'
+kubectl -n logging create secret generic grafana-admin \
+  --from-literal=user=admin --from-literal=password="$(openssl rand -hex 16)"
 
-helm upgrade --install opensearch opensearch/opensearch --version 3.11.0 -n logging -f logging/opensearch/local.yaml
-helm upgrade --install opensearch-dashboards opensearch/opensearch-dashboards --version 3.10.0 -n logging -f logging/opensearch-dashboards/local.yaml
+helm upgrade --install loki grafana-community/loki --version 21.6.5 -n logging -f logging/loki/local.yaml
+helm upgrade --install grafana grafana-community/grafana --version 14.7.1 -n logging -f logging/grafana/local.yaml
 helm upgrade --install fluent-bit fluent/fluent-bit --version 0.59.0 -n logging -f logging/fluent-bit/local.yaml
 
-kubectl -n logging port-forward svc/opensearch-dashboards 5601   # log in as admin
+kubectl -n logging get secret grafana-admin -o jsonpath='{.data.password}' | base64 -d; echo
+kubectl -n logging port-forward svc/grafana 3000:80   # http://localhost:3000, Explore → Loki
 ```
 
-The chart versions are pinned (fluent-bit 0.59.0 = Fluent Bit 5.2.1, opensearch 3.11.0 =
-OpenSearch 3.10.1, opensearch-dashboards 3.10.0) so installs are repeatable. To move up, check
-the charts' release notes, bump the `--version`s here and in the values files' headers together,
-and keep OpenSearch and Dashboards on the same minor version.
+Queries (LogQL):
 
-The local OpenSearch uses its demo TLS certificate, so Fluent Bit doesn't verify it; for
-anything shared, give OpenSearch a real certificate and mount its CA into Fluent Bit
-(`tls.verify On`, `tls.ca_file`).
+```logql
+{job="backend", namespace="template7"}                          # everything
+{job="backend", level="error"}                                  # errors, any namespace
+{job="backend"} | json | traceId="0cde7900-..."                 # one request
+{job="backend"} | json | userId="..." | line_format "{{.msg}}"  # one user, messages only
+```
+
+The chart versions are pinned (fluent-bit 0.59.0 = Fluent Bit 5.2.1, loki 21.6.5 = Loki 3.7.11,
+grafana 14.7.1 = Grafana 13.3.2) so installs are repeatable. To move up, check the charts' release
+notes and bump the `--version`s here and in the values files' headers together.
+
+For production: give Loki object storage (`loki.storage`: S3, GCS or Azure) and a retention that
+fits, persist or provision Grafana's dashboards, and put Grafana behind your ingress and login.
