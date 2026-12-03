@@ -53,8 +53,6 @@ spec:
                 secretKeyRef:
                   name: {{ include "backend.secretName" . }}
                   key: T7_DB_POSTGRES_PASSWORD
-            - name: PGDATA
-              value: /var/lib/postgresql/data/pgdata
           ports:
             - name: postgres
               containerPort: 5432
@@ -70,8 +68,11 @@ spec:
           resources:
             {{- toYaml .Values.postgresql.resources | nindent 12 }}
           volumeMounts:
+            # 18+ keeps data in a per-version directory below this (PGDATA
+            # /var/lib/postgresql/<major>/docker), so a major upgrade can sit
+            # beside the old cluster on the same volume
             - name: data
-              mountPath: /var/lib/postgresql/data
+              mountPath: /var/lib/postgresql
       {{- if not .Values.postgresql.persistence.enabled }}
       volumes:
         - name: data
