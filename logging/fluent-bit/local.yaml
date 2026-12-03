@@ -1,7 +1,7 @@
 # Ships the backend's logs to OpenSearch. Upstream chart (it creates its own
 # ServiceAccount and read-only RBAC):
 #   helm repo add fluent https://fluent.github.io/helm-charts
-#   helm upgrade --install fluent-bit fluent/fluent-bit -n logging -f logging/fluent-bit/local.yaml
+#   helm upgrade --install fluent-bit fluent/fluent-bit --version 0.59.0 -n logging -f logging/fluent-bit/local.yaml
 # Needs the opensearch-admin Secret (see README).
 
 env:

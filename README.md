@@ -104,12 +104,17 @@ kubectl create namespace logging
 # OpenSearch admin password: 8+ chars, upper, lower, digit and symbol
 kubectl -n logging create secret generic opensearch-admin --from-literal=password='<strong password>'
 
-helm upgrade --install opensearch opensearch/opensearch -n logging -f logging/opensearch/local.yaml
-helm upgrade --install opensearch-dashboards opensearch/opensearch-dashboards -n logging -f logging/opensearch-dashboards/local.yaml
-helm upgrade --install fluent-bit fluent/fluent-bit -n logging -f logging/fluent-bit/local.yaml
+helm upgrade --install opensearch opensearch/opensearch --version 3.11.0 -n logging -f logging/opensearch/local.yaml
+helm upgrade --install opensearch-dashboards opensearch/opensearch-dashboards --version 3.10.0 -n logging -f logging/opensearch-dashboards/local.yaml
+helm upgrade --install fluent-bit fluent/fluent-bit --version 0.59.0 -n logging -f logging/fluent-bit/local.yaml
 
 kubectl -n logging port-forward svc/opensearch-dashboards 5601   # log in as admin
 ```
+
+The chart versions are pinned (fluent-bit 0.59.0 = Fluent Bit 5.2.1, opensearch 3.11.0 =
+OpenSearch 3.10.1, opensearch-dashboards 3.10.0) so installs are repeatable. To move up, check
+the charts' release notes, bump the `--version`s here and in the values files' headers together,
+and keep OpenSearch and Dashboards on the same minor version.
 
 The local OpenSearch uses its demo TLS certificate, so Fluent Bit doesn't verify it; for
 anything shared, give OpenSearch a real certificate and mount its CA into Fluent Bit
