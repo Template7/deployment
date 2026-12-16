@@ -42,12 +42,20 @@ spec:
       automountServiceAccountToken: false
       securityContext:
         runAsNonRoot: true
-        runAsUser: 999
+        runAsUser: 999 # redis in the alpine image
+        runAsGroup: 1000
+        seccompProfile:
+          type: RuntimeDefault
       containers:
         - name: redis
           image: {{ .Values.redis.image }}
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
           # the password comes from the env, so it isn't on the command line
-          command: ["sh", "-c", "exec redis-server --save '' --appendonly no --requirepass \"$REDIS_PASSWORD\""]
+          command: ["sh", "-c", "exec redis-server --save '' --appendonly no --maxmemory {{ .Values.redis.maxMemory }} --maxmemory-policy volatile-ttl --requirepass \"$REDIS_PASSWORD\""]
           env:
             - name: REDIS_PASSWORD
               valueFrom:

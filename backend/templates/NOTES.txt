@@ -28,3 +28,9 @@ Secrets are in Secret {{ include "backend.secretName" . }} (generated values are
 
 The in-cluster PostgreSQL/Redis are single instances for local and test use.
 {{- end }}
+{{- if and (not .Values.config.service.trustedProxies) (ne .Values.service.type "NodePort") }}
+
+WARNING: config.service.trustedProxies is empty. Behind an ingress, load balancer or the
+frontend's nginx, every client then shares the proxy's IP and its login limits: list the
+proxies' IPs/CIDRs there.
+{{- end }}

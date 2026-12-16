@@ -4,8 +4,6 @@
 
 # Template7-Deployment
 
-[![MIT License](https://img.shields.io/apm/l/atomic-design-ui.svg?)](https://github.com/tterb/atomic-design-ui/blob/master/LICENSEs)
-
 Helm deployment of the [Template7 backend](https://github.com/Template7/backend), with
 an optional log stack (Fluent Bit → Loki → Grafana).
 
@@ -14,7 +12,7 @@ an optional log stack (Fluent Bit → Loki → Grafana).
 | Path | What |
 |:-----|:-----|
 | `backend/` | Chart for the backend API (needs Kubernetes 1.30+). Optionally runs a single PostgreSQL and Redis in the cluster for local use. |
-| `backend/values.yaml` | Defaults, shaped for production: 2 replicas, external PostgreSQL/Redis, secrets from an existing Secret. |
+| `backend/values.yaml` | Defaults, shaped for production: 2 replicas, external PostgreSQL/Redis, the backend release the chart's `appVersion` names. |
 | `backend/values/local.yaml` | Laptop cluster (OrbStack, Docker Desktop, kind): 1 replica, in-cluster PostgreSQL/Redis, NodePort 31080, Swagger on. |
 | `logging/` | Values for the upstream Fluent Bit, Loki and Grafana charts. |
 
@@ -42,7 +40,7 @@ Make a values file per environment (keep real ones out of git, or encrypt them) 
 
 ```yaml
 image:
-  tag: "99679a0"            # a commit or release tag, never latest
+  tag: "v2.0.2"             # optional: the chart's appVersion by default; never latest
 config:
   db:
     postgres:
@@ -51,7 +49,7 @@ config:
   cache:
     host: my-redis.internal:6379
   service:
-    trustedProxies: ["10.0.0.0/8"] # your ingress / load balancer
+    trustedProxies: ["10.0.0.0/8"] # your ingress / load balancer and the frontend's nginx pods
 secrets:
   existingSecret: backend-secrets
 ingress:
@@ -78,7 +76,17 @@ kubectl -n template7 create secret generic backend-secrets \
 ```
 
 (or the same keys from sealed-secrets / external-secrets). To rotate the JWT secret, put the
-old one in `T7_AUTH_JWTPREVIOUSSECRETS` for one access-token lifetime.
+old one in `T7_AUTH_JWTPREVIOUSSECRETS` for one access-token lifetime, then
+`kubectl -n template7 rollout restart deploy/backend`: pods don't see an existing Secret change
+on their own (a Secret the chart creates rolls them).
+
+Use `existingSecret` with Argo CD, Flux or `helm template`: without a live cluster to look
+the old values up in, the chart would generate a new JWT secret and passwords on every render.
+
+**Trusted proxies matter.** The backend limits failed logins per client IP. Unless
+`config.service.trustedProxies` lists every proxy in front of it (ingress, load balancer,
+the frontend's nginx), all clients appear as the proxy, share its limits, and a few failed
+logins lock everyone out.
 
 ### How it runs
 

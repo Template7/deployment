@@ -39,10 +39,20 @@ spec:
     spec:
       automountServiceAccountToken: false
       securityContext:
-        fsGroup: 70 # postgres in the alpine image
+        # postgres in the alpine image; the entrypoint supports starting as it
+        runAsNonRoot: true
+        runAsUser: 70
+        runAsGroup: 70
+        fsGroup: 70
+        seccompProfile:
+          type: RuntimeDefault
       containers:
         - name: postgresql
           image: {{ .Values.postgresql.image }}
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
           env:
             - name: POSTGRES_USER
               value: {{ $pg.user | quote }}
