@@ -1,11 +1,11 @@
-# Defaults are production-shaped: no in-cluster database, secrets from an
-# existing Secret, no public NodePort. See values/local.yaml for a laptop setup.
+# Defaults are production-shaped: no in-cluster database, no public NodePort,
+# the image of the chart's appVersion. See values/local.yaml for a laptop setup.
 
 replicaCount: 2
 
 image:
   repository: allensyk/template7-backend
-  # defaults to the chart's appVersion; pin a release or commit tag in real environments
+  # defaults to the chart's appVersion (a backend release)
   tag: ""
   pullPolicy: IfNotPresent
 
@@ -24,9 +24,10 @@ config:
   service:
     port: 8080
     metricsPort: 9090
-    # IPs/CIDRs of the ingress controller or load balancer in front of the pods;
-    # without it every request seems to come from the proxy and shares one
-    # per-IP limit
+    # IPs/CIDRs of everything that proxies to the pods: the ingress controller
+    # or load balancer, and the frontend's nginx (its pods' CIDR). Without it
+    # every request seems to come from the proxy, so all clients share one
+    # per-IP login limit and a few failed logins lock everyone out.
     trustedProxies: []
     # -1: lease a snowflake node id from Redis (any number of replicas). A fixed
     # id is only safe with replicaCount 1.
@@ -129,11 +130,17 @@ postgresql:
     requests:
       cpu: 50m
       memory: 128Mi
+    limits:
+      memory: 512Mi
 
 redis:
   enabled: false
   image: redis:7-alpine
+  # Redis evicts keys nearest to expiry past this, rather than being OOM-killed
+  maxMemory: 96mb
   resources:
     requests:
       cpu: 20m
       memory: 32Mi
+    limits:
+      memory: 128Mi

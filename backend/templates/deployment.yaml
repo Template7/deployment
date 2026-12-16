@@ -23,6 +23,11 @@ spec:
       annotations:
         # roll the pods when the settings change
         checksum/config: {{ include (print $.Template.BasePath "/configmap.yaml") . | sha256sum }}
+        {{- if not .Values.secrets.existingSecret }}
+        # and when the values for the chart's Secret change (e.g. a new
+        # jwtSecret); generated values don't change, so they don't count
+        checksum/secret: {{ toJson .Values.secrets | sha256sum }}
+        {{- end }}
         {{- if .Values.metrics.enabled }}
         prometheus.io/scrape: "true"
         prometheus.io/port: {{ $cfg.service.metricsPort | quote }}
@@ -112,6 +117,7 @@ spec:
               path: /readyz
               port: http
             periodSeconds: 5
+            timeoutSeconds: 3 # it pings PostgreSQL and Redis
             failureThreshold: 2
           lifecycle:
             # let endpoints drop the pod before it stops accepting connections
