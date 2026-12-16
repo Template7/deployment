@@ -1,0 +1,16 @@
+# Laptop cluster (OrbStack / Docker Desktop), next to a local backend install:
+#   docker build -t template7-chatbot:local <chatbot checkout>
+#   kubectl -n template7 create secret generic chatbot-secrets --from-literal=ANTHROPIC_API_KEY=sk-ant-...
+#   helm upgrade --install chatbot ./chatbot -f ./chatbot/values/local.yaml -n template7
+image:
+  repository: template7-chatbot
+  tag: local
+  pullPolicy: Never # built on this machine
+
+# the backend chart's service in the same namespace; match its service.port
+backendUrl: http://backend:8080
+
+# on localhost:8090, where the user app's dev server forwards /chat
+service:
+  type: LoadBalancer
+  port: 8090

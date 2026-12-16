@@ -14,6 +14,8 @@ an optional log stack (Fluent Bit → Loki → Grafana).
 | `backend/` | Chart for the backend API (needs Kubernetes 1.30+). Optionally runs a single PostgreSQL and Redis in the cluster for local use. |
 | `backend/values.yaml` | Defaults, shaped for production: 2 replicas, external PostgreSQL/Redis, the backend release the chart's `appVersion` names. |
 | `backend/values/local.yaml` | Laptop cluster (OrbStack, Docker Desktop, kind): 1 replica, in-cluster PostgreSQL/Redis, NodePort 31080, Swagger on. |
+| `chatbot/` | Chart for the [assistant](https://github.com/Template7/chatbot): one replica (conversations live in memory), the Anthropic API key from a Secret you create. |
+| `chatbot/values/local.yaml` | Laptop cluster: a locally built image, on http://localhost:8090 where the user app's dev server forwards `/chat`. |
 | `logging/` | Values for the upstream Fluent Bit, Loki and Grafana charts. |
 
 Never commit secrets: passwords, keys and certificates live in Kubernetes Secrets
@@ -100,6 +102,23 @@ logins lock everyone out.
 | Metrics | Port 9090, on a separate `<release>-backend-metrics` Service only (not the public one); pods carry `prometheus.io/*` annotations; optional ServiceMonitor. |
 | Security | Runs as uid 10001, non-root, read-only root filesystem, no capabilities, no service account token. |
 | Availability | PodDisruptionBudget (minAvailable 1) when more than one replica; replicas spread over nodes. |
+
+## Chatbot (optional)
+
+The assistant calls the backend with each user's own token, so it needs only the backend's
+address and an Anthropic API key. It publishes no image yet: build one locally.
+
+```sh
+docker build -t template7-chatbot:local <path to the chatbot checkout>
+kubectl -n template7 create secret generic chatbot-secrets --from-literal=ANTHROPIC_API_KEY=sk-ant-...
+# backendUrl: the backend chart's service and its service.port
+helm upgrade --install chatbot ./chatbot -f ./chatbot/values/local.yaml -n template7 \
+  --set backendUrl=http://backend:8080
+```
+
+The pod waits (`CreateContainerConfigError`) until the Secret exists. Conversations and rate
+limits live in the pod's memory, so the chart allows one replica and replaces it with
+`Recreate`; a restart forgets open conversations.
 
 ## Logging (optional)
 

@@ -1,0 +1,15 @@
+{{- $fullname := include "chatbot.fullname" . -}}
+Template7 chatbot {{ include "chatbot.tag" . }} is deploying as "{{ $fullname }}" in namespace {{ .Release.Namespace }}, talking to {{ .Values.backendUrl }}.
+
+{{- if not (lookup "v1" "Secret" .Release.Namespace .Values.apiKeySecret.name) }}
+
+The pod waits for its API key. Create the Secret (the key stays out of Helm):
+  kubectl -n {{ .Release.Namespace }} create secret generic {{ .Values.apiKeySecret.name }} --from-literal={{ .Values.apiKeySecret.key }}=sk-ant-...
+{{- end }}
+
+Point the user app's /chat at it:
+{{- if eq .Values.service.type "LoadBalancer" }}
+  http://localhost:{{ .Values.service.port }} (OrbStack / Docker Desktop)
+{{- else }}
+  http://{{ $fullname }}:{{ .Values.service.port }} inside the cluster (the frontend image's CHATBOT_URL)
+{{- end }}

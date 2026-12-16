@@ -1,0 +1,14 @@
+apiVersion: v2
+name: chatbot
+description: Template7 assistant (Claude) that answers users about their wallets and drafts money actions
+type: application
+# bump on every chart change (SemVer)
+version: 0.1.0
+# chatbot image tag deployed by default (image.tag overrides it); the chatbot
+# publishes no image yet, so set image.tag to a locally built one
+appVersion: "latest"
+home: https://github.com/Template7/chatbot
+sources:
+  - https://github.com/Template7/chatbot
+  - https://github.com/Template7/deployment
+kubeVersion: ">=1.30.0-0"
