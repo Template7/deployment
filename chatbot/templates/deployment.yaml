@@ -55,7 +55,7 @@ spec:
                 secretKeyRef:
                   name: {{ .Values.apiKeySecret.name }}
                   key: {{ $key }}
-            {{- range $name, $key := dict "CHAT_MODEL" "model" "CHAT_EFFORT" "effort" "CHAT_MAX_STEPS" "maxSteps" "CHAT_RATE_PER_MINUTE" "ratePerMinute" "CHAT_IDLE_MINUTES" "idleMinutes" "CHAT_MAX_CONVERSATIONS" "maxConversations" }}
+            {{- range $name, $key := dict "CHAT_MODEL" "model" "CHAT_EFFORT" "effort" "CHAT_MAX_STEPS" "maxSteps" "CHAT_RATE_PER_MINUTE" "ratePerMinute" "CHAT_IDLE_MINUTES" "idleMinutes" "CHAT_MAX_CONVERSATIONS" "maxConversations" "TZ" "timezone" }}
             {{- with index $.Values.config $key }}
             - name: {{ $name }}
               value: {{ . | quote }}
