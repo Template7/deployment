@@ -1,0 +1,39 @@
+# Google-only sign-in for Grafana, on top of local.yaml: no password login, and only
+# the one Google account below gets in (as Admin).
+#   helm upgrade --install grafana grafana-community/grafana --version 14.7.1 -n logging \
+#     -f logging/grafana/local.yaml -f logging/grafana/google.yaml
+# Needs the grafana-google ConfigMap (client-id, admin-email) and Secret
+# (client-secret); see README.
+grafana.ini:
+  server:
+    root_url: http://localhost:3000/ # Google returns to <root_url>login/google
+  security:
+    disable_initial_admin_creation: true # no password account at all
+  auth:
+    disable_login_form: true
+  auth.basic:
+    enabled: false
+  auth.google:
+    enabled: true
+    client_id: $__file{/etc/grafana-google/client-id}
+    client_secret: $__file{/etc/grafana-google-secret/client-secret}
+    scopes: openid email profile
+    use_pkce: true
+    allow_sign_up: true # creates the account at first sign-in; the role rule decides who
+    # no role, no sign-in: every other Google account is refused
+    role_attribute_path: "email == '$__file{/etc/grafana-google/admin-email}' && 'Admin'"
+    role_attribute_strict: true
+    # Google's default is true, which ignores the role rule and lets ANY account in
+    skip_org_role_sync: false
+
+extraConfigmapMounts:
+  - name: grafana-google
+    configMap: grafana-google
+    mountPath: /etc/grafana-google
+    readOnly: true
+
+extraSecretMounts:
+  - name: grafana-google-secret
+    secretName: grafana-google
+    mountPath: /etc/grafana-google-secret
+    readOnly: true

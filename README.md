@@ -149,6 +149,21 @@ kubectl -n logging get secret grafana-admin -o jsonpath='{.data.password}' | bas
 kubectl -n logging port-forward svc/grafana 3000:80   # http://localhost:3000, Explore → Loki
 ```
 
+To sign in to Grafana with Google only (no password login, one allowed account), add
+`http://localhost:3000/login/google` to the **Authorized redirect URIs** of a Google OAuth client
+of type *Web application*, then:
+
+```bash
+kubectl -n logging create configmap grafana-google \
+  --from-literal=client-id=<client id> --from-literal=admin-email=<you@gmail.com>   # lower case
+read -rs S && printf %s "$S" | kubectl -n logging create secret generic grafana-google \
+  --from-file=client-secret=/dev/stdin; unset S   # paste the client secret, press Enter
+helm upgrade --install grafana grafana-community/grafana --version 14.7.1 -n logging \
+  -f logging/grafana/local.yaml -f logging/grafana/google.yaml
+```
+
+Loki itself has no login: anything inside the cluster can read it.
+
 Queries (LogQL):
 
 ```logql
