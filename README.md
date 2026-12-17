@@ -45,7 +45,7 @@ Make a values file per environment (keep real ones out of git, or encrypt them) 
 
 ```yaml
 image:
-  tag: "v2.0.3"             # optional: the chart's appVersion by default; never latest
+  tag: "v3.0.0"             # optional: the chart's appVersion by default; never latest
 config:
   auth:
     google:
