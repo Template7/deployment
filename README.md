@@ -14,7 +14,7 @@ an optional log stack (Fluent Bit → Loki → Grafana).
 | `backend/` | Chart for the backend API (needs Kubernetes 1.30+). Optionally runs a single PostgreSQL and Redis in the cluster for local use. |
 | `backend/values.yaml` | Defaults, shaped for production: 2 replicas, external PostgreSQL/Redis, the backend release the chart's `appVersion` names. |
 | `backend/values/local.yaml` | Laptop cluster (OrbStack, Docker Desktop, kind): 1 replica, in-cluster PostgreSQL/Redis, NodePort 31080, Swagger on. |
-| `chatbot/` | Chart for the [assistant](https://github.com/Template7/chatbot): one replica (conversations live in memory), the Anthropic API key from a Secret you create. |
+| `chatbot/` | Chart for the [assistant](https://github.com/Template7/chatbot): one replica (conversations live in memory), Claude or Gemini (`provider`), the API key from a Secret you create. |
 | `chatbot/values/local.yaml` | Laptop cluster: a locally built image, on http://localhost:8090 where the user app's dev server forwards `/chat`. |
 | `logging/` | Values for the upstream Fluent Bit, Loki and Grafana charts. |
 
@@ -106,11 +106,12 @@ logins lock everyone out.
 ## Chatbot (optional)
 
 The assistant calls the backend with each user's own token, so it needs only the backend's
-address and an Anthropic API key. It publishes no image yet: build one locally.
+address and a model API key: `ANTHROPIC_API_KEY` with `provider: claude`, `GEMINI_API_KEY`
+with `provider: gemini` (the local profile's choice). It publishes no image yet: build one locally.
 
 ```sh
 docker build -t template7-chatbot:local <path to the chatbot checkout>
-kubectl -n template7 create secret generic chatbot-secrets --from-literal=ANTHROPIC_API_KEY=sk-ant-...
+kubectl -n template7 create secret generic chatbot-secrets --from-literal=GEMINI_API_KEY=AIza...
 # backendUrl: the backend chart's service and its service.port
 helm upgrade --install chatbot ./chatbot -f ./chatbot/values/local.yaml -n template7 \
   --set backendUrl=http://backend:8080

@@ -1,10 +1,13 @@
 {{- $fullname := include "chatbot.fullname" . -}}
-Template7 chatbot {{ include "chatbot.tag" . }} is deploying as "{{ $fullname }}" in namespace {{ .Release.Namespace }}, talking to {{ .Values.backendUrl }}.
+{{- $key := get (dict "claude" "ANTHROPIC_API_KEY" "gemini" "GEMINI_API_KEY") .Values.provider -}}
+Template7 chatbot {{ include "chatbot.tag" . }} is deploying as "{{ $fullname }}" in namespace {{ .Release.Namespace }}, on {{ .Values.provider }}, talking to {{ .Values.backendUrl }}.
 
-{{- if not (lookup "v1" "Secret" .Release.Namespace .Values.apiKeySecret.name) }}
+{{- $secret := lookup "v1" "Secret" .Release.Namespace .Values.apiKeySecret.name }}
+{{- if not (and $secret (hasKey ($secret.data | default dict) $key)) }}
 
-The pod waits for its API key. Create the Secret (the key stays out of Helm):
-  kubectl -n {{ .Release.Namespace }} create secret generic {{ .Values.apiKeySecret.name }} --from-literal={{ .Values.apiKeySecret.key }}=sk-ant-...
+The pod waits for its API key: Secret {{ .Values.apiKeySecret.name }} has no {{ $key }}. Add it (the key stays out of Helm):
+  kubectl -n {{ .Release.Namespace }} create secret generic {{ .Values.apiKeySecret.name }} --from-literal={{ $key }}=... --dry-run=client -o yaml | kubectl apply -f -
+  (that replaces the Secret: add --from-literal for any other key it should keep)
 {{- end }}
 
 Point the user app's /chat at it:
