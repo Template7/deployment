@@ -32,6 +32,11 @@ config:
     # -1: lease a snowflake node id from Redis (any number of replicas). A fixed
     # id is only safe with replicaCount 1.
     nodeId: -1
+  auth:
+    # the admin signs in with Google only; without both, nobody can
+    google:
+      clientId: ""      # OAuth client id (not a secret)
+      adminEmails: []   # Google accounts that may sign in as the admin
   db:
     postgres:
       host: ""          # set automatically when postgresql.enabled

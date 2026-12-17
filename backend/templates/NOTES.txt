@@ -4,9 +4,14 @@ Template7 backend {{ include "backend.tag" . }} is deploying as "{{ $fullname }}
 Wait for it:
   kubectl -n {{ .Release.Namespace }} rollout status deploy/{{ $fullname }}
 
-Create the admin account (once; asks for the password twice):
-  kubectl -n {{ .Release.Namespace }} exec -it deploy/{{ $fullname }} -- ./backend create-admin --username <name>
+Create the admin account (once):
+  kubectl -n {{ .Release.Namespace }} exec deploy/{{ $fullname }} -- ./backend create-admin --username <name>
 
+{{- if not (and .Values.config.auth.google.clientId .Values.config.auth.google.adminEmails) }}
+
+WARNING: nobody can sign in as the admin until config.auth.google.clientId and
+config.auth.google.adminEmails are set.
+{{- end }}
 {{- if eq .Values.service.type "NodePort" }}
 
 API: http://<node-ip>:{{ .Values.service.nodePort | default "<nodePort>" }} (OrbStack / Docker Desktop: http://localhost:{{ .Values.service.nodePort | default "<nodePort>" }})

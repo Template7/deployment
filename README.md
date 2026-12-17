@@ -26,10 +26,13 @@ Never commit secrets: passwords, keys and certificates live in Kubernetes Secret
 ### Local
 
 ```sh
-helm upgrade --install backend ./backend -f ./backend/values/local.yaml -n template7 --create-namespace
+# the admin signs in with Google: see "The admin account" in the backend's README
+helm upgrade --install backend ./backend -f ./backend/values/local.yaml -n template7 --create-namespace \
+  --set config.auth.google.clientId=<OAuth client id> \
+  --set 'config.auth.google.adminEmails={you@gmail.com}'
 kubectl -n template7 rollout status deploy/backend
-# the admin account (once; asks for the password)
-kubectl -n template7 exec -it deploy/backend -- ./backend create-admin --username <name>
+# the admin account (once)
+kubectl -n template7 exec deploy/backend -- ./backend create-admin --username <name>
 ```
 
 The API is on http://localhost:31080 (Swagger: `/swagger/index.html`). The JWT secret and
@@ -44,6 +47,10 @@ Make a values file per environment (keep real ones out of git, or encrypt them) 
 image:
   tag: "v2.0.3"             # optional: the chart's appVersion by default; never latest
 config:
+  auth:
+    google:
+      clientId: 1234567890-abc.apps.googleusercontent.com
+      adminEmails: [you@gmail.com]
   db:
     postgres:
       host: my-db.internal  # managed PostgreSQL 18
