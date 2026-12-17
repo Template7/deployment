@@ -18,3 +18,7 @@ backendUrl: http://backend:8080
 service:
   type: LoadBalancer
   port: 8090
+
+# show times in the laptop's time zone, as the apps do
+config:
+  timezone: Asia/Taipei

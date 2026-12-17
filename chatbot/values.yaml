@@ -26,6 +26,7 @@ config:
   ratePerMinute: ""    # CHAT_RATE_PER_MINUTE per user (default 10)
   idleMinutes: ""      # CHAT_IDLE_MINUTES (default 60)
   maxConversations: "" # CHAT_MAX_CONVERSATIONS per user (default 5)
+  timezone: ""         # TZ for the times the assistant shows, e.g. Asia/Taipei (default UTC)
 
 # The provider's API key comes from a Secret you create, so it never sits in a
 # values file. It holds the key for the chosen provider (both may be there):
