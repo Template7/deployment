@@ -1,3 +1,8 @@
+{{- $keys := dict "claude" "ANTHROPIC_API_KEY" "gemini" "GEMINI_API_KEY" }}
+{{- $key := get $keys .Values.provider }}
+{{- if not $key }}
+{{- fail (printf "provider %q: want claude or gemini" .Values.provider) }}
+{{- end }}
 {{- if gt (int .Values.replicaCount) 1 }}
 {{- fail "replicaCount must be 1: conversations live in the pod's memory" }}
 {{- end }}
@@ -43,11 +48,13 @@ spec:
               value: ":8090"
             - name: BACKEND_URL
               value: {{ required "backendUrl is required" .Values.backendUrl | quote }}
-            - name: ANTHROPIC_API_KEY
+            - name: CHAT_PROVIDER
+              value: {{ .Values.provider | quote }}
+            - name: {{ $key }}
               valueFrom:
                 secretKeyRef:
                   name: {{ .Values.apiKeySecret.name }}
-                  key: {{ .Values.apiKeySecret.key }}
+                  key: {{ $key }}
             {{- range $name, $key := dict "CHAT_MODEL" "model" "CHAT_EFFORT" "effort" "CHAT_MAX_STEPS" "maxSteps" "CHAT_RATE_PER_MINUTE" "ratePerMinute" "CHAT_IDLE_MINUTES" "idleMinutes" "CHAT_MAX_CONVERSATIONS" "maxConversations" }}
             {{- with index $.Values.config $key }}
             - name: {{ $name }}

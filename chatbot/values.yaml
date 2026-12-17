@@ -15,21 +15,24 @@ fullnameOverride: ""
 # The chatbot calls it with each user's own token, so it needs no credentials.
 backendUrl: http://backend:8080
 
+# The model provider, fixed while the pod runs: claude or gemini (CHAT_PROVIDER).
+provider: claude
+
 # Passed as environment variables; empty values keep the chatbot's defaults.
 config:
-  model: ""            # CHAT_MODEL (default claude-opus-5-5)
+  model: ""            # CHAT_MODEL (default claude-opus-5-5 / gemini-3.5-flash-lite, by provider)
   effort: ""           # CHAT_EFFORT: low | medium | high | xhigh | max (default low)
   maxSteps: ""         # CHAT_MAX_STEPS (default 8)
   ratePerMinute: ""    # CHAT_RATE_PER_MINUTE per user (default 10)
   idleMinutes: ""      # CHAT_IDLE_MINUTES (default 60)
   maxConversations: "" # CHAT_MAX_CONVERSATIONS per user (default 5)
 
-# The Anthropic API key comes from a Secret you create, so it never sits in a
-# values file:
+# The provider's API key comes from a Secret you create, so it never sits in a
+# values file. It holds the key for the chosen provider (both may be there):
 #   kubectl -n <ns> create secret generic chatbot-secrets --from-literal=ANTHROPIC_API_KEY=sk-ant-...
+#   kubectl -n <ns> create secret generic chatbot-secrets --from-literal=GEMINI_API_KEY=AIza...
 apiKeySecret:
   name: chatbot-secrets
-  key: ANTHROPIC_API_KEY
 
 service:
   type: ClusterIP

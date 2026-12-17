@@ -1,7 +1,11 @@
 # Laptop cluster (OrbStack / Docker Desktop), next to a local backend install:
 #   docker build -t template7-chatbot:local <chatbot checkout>
-#   kubectl -n template7 create secret generic chatbot-secrets --from-literal=ANTHROPIC_API_KEY=sk-ant-...
+#   kubectl -n template7 create secret generic chatbot-secrets --from-literal=GEMINI_API_KEY=AIza...
 #   helm upgrade --install chatbot ./chatbot -f ./chatbot/values/local.yaml -n template7
+# Gemini with a free AI Studio key; use test data only (free-tier prompts may be
+# used by Google to improve its products). Set claude to use ANTHROPIC_API_KEY.
+provider: gemini
+
 image:
   repository: template7-chatbot
   tag: local
