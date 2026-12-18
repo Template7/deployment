@@ -19,6 +19,11 @@ datasources:
         url: http://loki:3100
         isDefault: true
 
+grafana.ini:
+  auth:
+    login_maximum_inactive_lifetime_duration: 30m # signed out after 30 minutes without use...
+    login_maximum_lifetime_duration: 24h # ...and 24 hours after signing in
+
 persistence:
   enabled: false # dashboards made in the UI are lost with the pod; provision them instead
 
